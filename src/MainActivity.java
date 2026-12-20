@@ -4,94 +4,226 @@ import android.Manifest;
 import android.app.*;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
-import android.os.Bundle;
-import android.os.Build;
+import android.os.*;
 import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
 import java.util.Locale;
 
 public final class MainActivity extends Activity {
-    private LinearLayout content;
-    private Button time;
-    private TextView status;
+    private static final int BACKGROUND = 0xffeff6f2;
+    private static final int INK = 0xff142d29;
+    private static final int MUTED = 0xff435e57;
+    private static final int ACCENT = 0xff12574e;
+    private static final int WHITE = 0xffffffff;
+    private static final String[] TABS = {"홈", "예약", "권한"};
+    private int page;
+    private LinearLayout column;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        ScrollView scroll = new ScrollView(this);
-        content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        int padding = Math.round(24 * getResources().getDisplayMetrics().density);
-        content.setPadding(padding, padding, padding, padding);
-        scroll.setClipToPadding(false);
-        scroll.setOnApplyWindowInsetsListener((view, insets) -> {
+        if (state != null) page = state.getInt("page");
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().setStatusBarColor(BACKGROUND);
+        getWindow().setNavigationBarColor(BACKGROUND);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        Schedule.update(this);
+        render();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putInt("page", page);
+        super.onSaveInstanceState(state);
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
+        super.onRequestPermissionsResult(request, permissions, grants);
+        render();
+    }
+
+    private void render() {
+        LinearLayout root = vertical();
+        root.setBackgroundColor(BACKGROUND);
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
             view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                     insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets;
         });
-        scroll.addView(content);
-        setContentView(scroll);
-        TextView title = new TextView(this);
-        title.setText("최근 앱 닫기");
-        title.setTextSize(28);
-        content.addView(title);
-        Switch toggle = new Switch(this);
-        toggle.setText("자동화 켜기");
-        toggle.setChecked(Schedule.enabled(this));
-        content.addView(toggle);
-        toggle.setOnCheckedChangeListener((view, enabled) -> {
-            Schedule.prefs(this).edit().putBoolean("enabled", enabled).apply();
-            if (!enabled && Closer.connected != null) Closer.connected.cancel();
-            refresh();
-        });
-        time = button("", () -> {
-            int minute = Schedule.prefs(this).getInt("minute", 23 * 60);
-            new TimePickerDialog(this, (view, hour, minutes) -> {
-                Schedule.prefs(this).edit().putInt("minute", hour * 60 + minutes).apply();
-                refresh();
-            }, minute / 60, minute % 60, true).show();
-        });
-        button("접근성 설정", () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        if (Build.VERSION.SDK_INT >= 31) button("정확한 알람 설정", () ->
-                startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()))));
-        if (Build.VERSION.SDK_INT >= 33) button("실패 알림 허용", () -> {
-            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
-            }
-        });
-        button("지금 실행", () -> {
+        ScrollView scroll = new ScrollView(this);
+        column = vertical();
+        column.setPadding(dp(22), dp(24), dp(22), dp(16));
+        scroll.addView(column);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        LinearLayout navigation = new LinearLayout(this);
+        navigation.setPadding(dp(12), dp(6), dp(12), dp(6));
+        navigation.setBackgroundColor(WHITE);
+        for (int index = 0; index < TABS.length; index++) {
+            final int target = index;
+            Button tab = button(TABS[index], index == page, () -> {
+                page = target;
+                render();
+            });
+            tab.setSelected(index == page);
+            navigation.addView(tab, new LinearLayout.LayoutParams(0, dp(48), 1));
+        }
+        root.addView(navigation);
+        setContentView(root);
+        root.requestApplyInsets();
+
+        if (page == 0) home();
+        if (page == 1) schedule();
+        if (page == 2) permissions();
+    }
+
+    private void home() {
+        title("최근 앱 닫기");
+        LinearLayout overview = card();
+        boolean enabled = Schedule.enabled(this);
+        text(overview, enabled ? "자동화 켜짐" : "자동화 꺼짐", 20, ACCENT, true);
+        text(overview, "매일 " + scheduledTime(), 32, INK, true);
+        if (enabled && !Schedule.authorized(this)) text(overview, "예약 실행에 정확한 알람 권한이 필요합니다.", 15, MUTED, false);
+        addButton(overview, "예약 설정", false, () -> { page = 1; render(); });
+
+        LinearLayout results = card();
+        text(results, "최근 실행 결과", 18, INK, true);
+        text(results, Schedule.prefs(this).getString("result", "아직 실행 기록이 없습니다."), 15, MUTED, false);
+        addButton(results, "지금 실행", true, () -> {
             if (Closer.connected == null) {
                 Schedule.failure(this, "접근성 서비스를 켜 주세요.");
-                refresh();
+                render();
             } else {
                 moveTaskToBack(true);
                 Closer.connected.runScheduled();
             }
         });
-        status = new TextView(this);
-        content.addView(status);
     }
 
-    private Button button(String label, Runnable action) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setOnClickListener(view -> action.run());
-        content.addView(button);
-        return button;
+    private void schedule() {
+        title("예약 설정");
+        LinearLayout controls = card();
+        Switch toggle = new Switch(this);
+        toggle.setText("매일 자동 실행");
+        toggle.setTextSize(17);
+        toggle.setTextColor(INK);
+        toggle.setMinHeight(dp(48));
+        toggle.setChecked(Schedule.enabled(this));
+        controls.addView(toggle);
+        toggle.setOnCheckedChangeListener((view, enabled) -> {
+            Schedule.prefs(this).edit().putBoolean("enabled", enabled).apply();
+            if (!enabled && Closer.connected != null) Closer.connected.cancel();
+            Schedule.update(this);
+            render();
+        });
+        text(controls, "실행 시간", 15, MUTED, false);
+        text(controls, scheduledTime(), 32, INK, true);
+        addButton(controls, "시간 변경", true, () -> {
+            int minute = Schedule.prefs(this).getInt("minute", 23 * 60);
+            new TimePickerDialog(this, (view, hour, minutes) -> {
+                Schedule.prefs(this).edit().putInt("minute", hour * 60 + minutes).apply();
+                Schedule.update(this);
+                render();
+            }, minute / 60, minute % 60, true).show();
+        });
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        refresh();
+    private void permissions() {
+        title("권한 설정");
+        permission("접근성 서비스", Closer.connected != null, "최근 앱 화면을 열고 모두 닫기를 누릅니다.",
+                () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        if (Build.VERSION.SDK_INT >= 31) {
+            permission("정확한 알람", Schedule.authorized(this), "선택한 시각에 자동화를 시작합니다.",
+                    () -> startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()))));
+        }
+        permission("실패 알림", getSystemService(NotificationManager.class).areNotificationsEnabled(),
+                "보안 잠금 등으로 실행하지 못했을 때 알려 줍니다.", () -> {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+                    } else {
+                        startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    }
+                });
     }
 
-    private void refresh() {
-        Schedule.update(this);
+    private void permission(String title, boolean granted, String description, Runnable open) {
+        LinearLayout item = card();
+        text(item, title, 19, INK, true);
+        text(item, granted ? "허용됨" : "설정 필요", 14, ACCENT, true);
+        text(item, description, 15, MUTED, false);
+        addButton(item, "설정 열기", false, open);
+    }
+
+    private String scheduledTime() {
         int minute = Schedule.prefs(this).getInt("minute", 23 * 60);
-        time.setText(String.format(Locale.KOREA, "매일 %02d:%02d · 시간 변경", minute / 60, minute % 60));
-        status.setText((Closer.connected == null ? "접근성 서비스 필요" : "접근성 서비스 연결됨")
-                + "\n" + (Schedule.authorized(this) ? "정확한 알람 허용됨" : "정확한 알람 권한 필요")
-                + "\n" + Schedule.prefs(this).getString("result", ""));
+        return String.format(Locale.KOREA, "%02d:%02d", minute / 60, minute % 60);
+    }
+
+    private void title(String title) {
+        text(column, title, 29, INK, true);
+    }
+
+    private LinearLayout card() {
+        LinearLayout view = vertical();
+        view.setPadding(dp(18), dp(14), dp(18), dp(14));
+        view.setBackground(rounded(WHITE));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(14);
+        column.addView(view, params);
+        return view;
+    }
+
+    private LinearLayout vertical() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        return layout;
+    }
+
+    private void text(LinearLayout container, String value, int size, int color, boolean emphasized) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        if (emphasized) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        view.setPadding(0, dp(3), 0, dp(5));
+        container.addView(view);
+    }
+
+    private void addButton(LinearLayout container, String label, boolean filled, Runnable action) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(9);
+        container.addView(button(label, filled, action), params);
+    }
+
+    private Button button(String label, boolean filled, Runnable action) {
+        Button view = new Button(this);
+        view.setAllCaps(false);
+        view.setText(label);
+        view.setTextSize(15);
+        view.setMinHeight(dp(48));
+        view.setTextColor(filled ? WHITE : ACCENT);
+        view.setBackgroundTintList(ColorStateList.valueOf(filled ? ACCENT : 0xffdcefe8));
+        view.setOnClickListener(clicked -> action.run());
+        return view;
+    }
+
+    private GradientDrawable rounded(int color) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(20));
+        return shape;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 }

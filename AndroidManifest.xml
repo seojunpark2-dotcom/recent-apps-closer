@@ -1,13 +1,15 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.seojunpark2.recentcloser" android:versionCode="1" android:versionName="1.0.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.seojunpark2.recentcloser" android:versionCode="2" android:versionName="1.1.0">
 <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
 <uses-permission android:name="android.permission.WAKE_LOCK"/>
 <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
 <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-<application android:label="최근 앱 닫기" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false">
+<application android:label="최근 앱 닫기" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:icon="@drawable/app_icon">
 <activity android:name=".MainActivity" android:exported="true">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 </activity>
+<activity android:name=".WakeActivity" android:exported="false" android:excludeFromRecents="true"
+ android:taskAffinity="io.github.seojunpark2.recentcloser.wake" android:theme="@android:style/Theme.Material.NoActionBar"/>
 <receiver android:name=".Schedule" android:exported="false">
 <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/><action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/></intent-filter>
 </receiver>

@@ -35,7 +35,8 @@ public final class Closer extends AccessibilityService {
         launchers.add("com.android.launcher3");
     }
 
-    @SuppressWarnings("deprecation")
+    private WakeActivity wakeActivity;
+    private boolean wakeReady;
     void runScheduled() {
         if (running) return;
         if (secureLocked()) {
@@ -44,12 +45,46 @@ public final class Closer extends AccessibilityService {
         }
         running = true;
         restoreScreenOff = !power.isInteractive();
-        wake = power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
-                "recentcloser:automation");
-        wake.acquire(12000);
-        later(restoreScreenOff ? 1000 : 100, () -> unlock(0));
+        wake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "recentcloser:automation");
+        wake.acquire(22000);
+        if (!restoreScreenOff) {
+            later(100, () -> unlock(0));
+            return;
+        }
+        try {
+            startActivity(new Intent(this, WakeActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra("generation", generation));
+            later(7000, () -> {
+                if (!wakeReady) finish("화면을 켜는 창이 열리지 않았습니다.");
+            });
+        } catch (RuntimeException e) {
+            finish("화면을 켜는 창을 열 수 없습니다.");
+        }
     }
 
+    boolean registerWakeActivity(WakeActivity activity, int token) {
+        if (!running || token != generation || wakeActivity != null) return false;
+        wakeActivity = activity;
+        return true;
+    }
+
+    void wakeActivityFocused(WakeActivity activity) {
+        if (!running || wakeActivity != activity || wakeReady) return;
+        wakeReady = true;
+        waitForScreen(0);
+    }
+
+    private void waitForScreen(int attempt) {
+        if (power.isInteractive()) {
+            wakeActivity.finishAndRemoveTask();
+            later(600, () -> unlock(0));
+        } else if (attempt < 24) {
+            later(250, () -> waitForScreen(attempt + 1));
+        } else {
+            finish("화면이 켜지지 않아 실행하지 못했습니다.");
+        }
+    }
     private boolean secureLocked() {
         return keyguard.isKeyguardLocked() && keyguard.isKeyguardSecure();
     }
@@ -143,6 +178,9 @@ public final class Closer extends AccessibilityService {
     }
 
     private void cleanup() {
+        if (wakeActivity != null && !wakeActivity.isFinishing()) wakeActivity.finishAndRemoveTask();
+        wakeActivity = null;
+        wakeReady = false;
         generation++;
         running = false;
         if (wake != null && wake.isHeld()) wake.release();
