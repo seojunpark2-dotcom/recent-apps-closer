@@ -1,9 +1,8 @@
 package io.github.seojunpark2.recentcloser;
 
-import android.Manifest;
+import android.content.ActivityNotFoundException;
 import android.app.*;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -42,11 +41,6 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putInt("page", page);
         super.onSaveInstanceState(state);
-    }
-
-    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
-        super.onRequestPermissionsResult(request, permissions, grants);
-        render();
     }
 
     private void render() {
@@ -143,16 +137,22 @@ public final class MainActivity extends Activity {
             permission("정확한 알람", Schedule.authorized(this), "선택한 시각에 자동화를 시작합니다.",
                     () -> startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()))));
         }
-        permission("실패 알림", getSystemService(NotificationManager.class).areNotificationsEnabled(),
-                "보안 잠금 등으로 실행하지 못했을 때 알려 줍니다.", () -> {
-                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                            != PackageManager.PERMISSION_GRANTED) {
-                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
-                    } else {
-                        startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
-                    }
-                });
+        NotificationManager notifications = getSystemService(NotificationManager.class);
+        NotificationChannel failures = notifications.getNotificationChannel(Schedule.CHANNEL);
+        boolean allowed = notifications.areNotificationsEnabled()
+                && (failures == null || failures.getImportance() != NotificationManager.IMPORTANCE_NONE);
+        permission("실패 알림", allowed, "보안 잠금 등으로 실행하지 못했을 때 알려 줍니다.",
+                this::openFailureNotificationSettings);
+    }
+
+    private void openFailureNotificationSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        } catch (ActivityNotFoundException e) {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getPackageName())));
+        }
     }
 
     private void permission(String title, boolean granted, String description, Runnable open) {
