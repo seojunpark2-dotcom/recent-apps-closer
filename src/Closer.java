@@ -36,7 +36,6 @@ public final class Closer extends AccessibilityService {
     }
 
     private WakeActivity wakeActivity;
-    private boolean wakeReady;
     void runScheduled() {
         if (running) return;
         if (secureLocked()) {
@@ -56,7 +55,7 @@ public final class Closer extends AccessibilityService {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .putExtra("generation", generation));
             later(7000, () -> {
-                if (!wakeReady) finish("화면을 켜는 창이 열리지 않았습니다.");
+                if (wakeActivity == null) finish("화면을 켜는 창이 열리지 않았습니다.");
             });
         } catch (RuntimeException e) {
             finish("화면을 켜는 창을 열 수 없습니다.");
@@ -66,13 +65,8 @@ public final class Closer extends AccessibilityService {
     boolean registerWakeActivity(WakeActivity activity, int token) {
         if (!running || token != generation || wakeActivity != null) return false;
         wakeActivity = activity;
+        later(250, () -> waitForScreen(0));
         return true;
-    }
-
-    void wakeActivityFocused(WakeActivity activity) {
-        if (!running || wakeActivity != activity || wakeReady) return;
-        wakeReady = true;
-        waitForScreen(0);
     }
 
     private void waitForScreen(int attempt) {
@@ -180,7 +174,6 @@ public final class Closer extends AccessibilityService {
     private void cleanup() {
         if (wakeActivity != null && !wakeActivity.isFinishing()) wakeActivity.finishAndRemoveTask();
         wakeActivity = null;
-        wakeReady = false;
         generation++;
         running = false;
         if (wake != null && wake.isHeld()) wake.release();
