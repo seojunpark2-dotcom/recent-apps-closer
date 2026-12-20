@@ -1,4 +1,4 @@
-[Android APK 바로 다운로드](https://github.com/seojunpark2-dotcom/recent-apps-closer/releases/latest/download/recent-apps-closer.apk)
+[최근 앱 닫기 v1.1.1 APK 바로 다운로드](https://github.com/seojunpark2-dotcom/recent-apps-closer/releases/download/v1.1.1/recent-apps-closer-v1.1.1.apk)
 
 # 최근 앱 닫기
 
