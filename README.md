@@ -1,4 +1,6 @@
-[최근 앱 닫기 v1.1.2 APK 바로 다운로드](https://github.com/seojunpark2-dotcom/recent-apps-closer/releases/download/v1.1.2/%EC%B5%9C%EA%B7%BC%20%EC%95%B1%20%EB%8B%AB%EA%B8%B0%20-%201.1.2.apk)
+[최근 앱 닫기 v1.1.2 APK 바로 다운로드](https://github.com/seojunpark2-dotcom/recent-apps-closer/releases/download/v1.1.2/recent-apps-closer-v1.1.2.apk)
+
+[한글 파일명으로 받기 (ZIP)](https://github.com/seojunpark2-dotcom/recent-apps-closer/releases/download/v1.1.2/recent-apps-closer-v1.1.2.zip) · [APK SHA-256 확인 파일](https://github.com/seojunpark2-dotcom/recent-apps-closer/releases/download/v1.1.2/recent-apps-closer-v1.1.2.apk.sha256)
 
 # 최근 앱 닫기
 
