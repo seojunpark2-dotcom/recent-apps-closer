@@ -1,8 +1,8 @@
-[최근 앱 닫기 v1.1.1 APK 바로 다운로드](https://github.com/seojunpark2-dotcom/recent-apps-closer/releases/download/v1.1.1/recent-apps-closer-v1.1.1.apk)
+[최근 앱 닫기 v1.1.2 APK 바로 다운로드](https://github.com/seojunpark2-dotcom/recent-apps-closer/releases/download/v1.1.2/%EC%B5%9C%EA%B7%BC%20%EC%95%B1%20%EB%8B%AB%EA%B8%B0%20-%201.1.2.apk)
 
 # 최근 앱 닫기
 
-Android 9 이상에서 매일 지정한 시간에 최근 앱 화면의 **모두 닫기** 버튼을 누릅니다. 화면이 꺼져 있으면 깨우고, 밀어서 여는 잠금화면에서는 위로 밀기를 시도합니다. 실행 전 화면이 꺼져 있었다면 작업을 마치고 다시 끕니다.
+Android 9 이상에서 매일 지정한 시간에 최근 앱 화면의 **모두 닫기** 버튼을 누릅니다. 화면이 꺼져 있으면 깨우고, 밀어서 여는 잠금화면에서는 Android에 잠금 해제를 요청합니다. 잠금이 그대로면 위로 밀기를 시도합니다. 실행 전 화면이 꺼져 있었다면 작업을 마치고 다시 끕니다.
 
 ## 설정
 

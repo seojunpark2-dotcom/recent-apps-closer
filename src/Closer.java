@@ -46,7 +46,7 @@ public final class Closer extends AccessibilityService {
         restoreScreenOff = !power.isInteractive();
         wake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "recentcloser:automation");
         wake.acquire(22000);
-        if (!restoreScreenOff) {
+        if (!restoreScreenOff && !keyguard.isKeyguardLocked()) {
             later(100, () -> unlock(0));
             return;
         }
@@ -71,14 +71,42 @@ public final class Closer extends AccessibilityService {
 
     private void waitForScreen(int attempt) {
         if (power.isInteractive()) {
-            wakeActivity.finishAndRemoveTask();
-            later(600, () -> unlock(0));
+            dismissKeyguard(0);
         } else if (attempt < 24) {
             later(250, () -> waitForScreen(attempt + 1));
         } else {
             finish("화면이 켜지지 않아 실행하지 못했습니다.");
         }
     }
+
+    private void dismissKeyguard(int attempt) {
+        if (keyguard.isKeyguardLocked()) {
+            if (keyguard.isKeyguardSecure()) {
+                finish("보안 잠금 상태라 실행하지 못했습니다.");
+                return;
+            }
+            // Keep the requesting window visible until Android dismisses the swipe lock.
+            if (attempt == 0) {
+                try {
+                    keyguard.requestDismissKeyguard(wakeActivity, null);
+                } catch (RuntimeException unavailable) {
+                    finishWakeWindow();
+                    return;
+                }
+            }
+            if (attempt < 10 && power.isInteractive()) {
+                later(200, () -> dismissKeyguard(attempt + 1));
+                return;
+            }
+        }
+        finishWakeWindow();
+    }
+
+    private void finishWakeWindow() {
+        wakeActivity.finishAndRemoveTask();
+        later(600, () -> unlock(0));
+    }
+
     private boolean secureLocked() {
         return keyguard.isKeyguardLocked() && keyguard.isKeyguardSecure();
     }
@@ -88,12 +116,16 @@ public final class Closer extends AccessibilityService {
             finish("보안 잠금 상태라 실행하지 못했습니다.");
             return;
         }
+        if (!power.isInteractive()) {
+            finish("잠금 해제 중 화면이 꺼졌습니다.");
+            return;
+        }
         if (!keyguard.isKeyguardLocked()) {
             if (performGlobalAction(GLOBAL_ACTION_RECENTS)) later(550, () -> closeAll(0));
             else finish("최근 앱을 열 수 없습니다.");
             return;
         }
-        if (tries == 2 || !power.isInteractive()) {
+        if (tries == 2) {
             finish("밀어서 여는 잠금화면을 해제할 수 없습니다.");
             return;
         }
