@@ -11,6 +11,7 @@ import android.view.accessibility.*;
 import java.util.*;
 
 public final class Closer extends AccessibilityService {
+    private static final String SYSTEM_UI = "com.android.systemui";
     static Closer connected;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private KeyguardManager keyguard;
@@ -18,6 +19,10 @@ public final class Closer extends AccessibilityService {
     private PowerManager.WakeLock wake;
     private boolean running;
     private boolean restoreScreenOff;
+    private boolean closeRecents;
+    private boolean clearNotifications;
+    private boolean shadeOpen;
+    private String result;
     private int generation;
     private final Set<String> launchers = new HashSet<>();
 
@@ -30,7 +35,7 @@ public final class Closer extends AccessibilityService {
             launchers.add(entry.activityInfo.packageName);
         }
         launchers.add("com.sec.android.app.launcher");
-        launchers.add("com.android.systemui");
+        launchers.add(SYSTEM_UI);
         launchers.add("com.google.android.apps.nexuslauncher");
         launchers.add("com.android.launcher3");
     }
@@ -38,6 +43,10 @@ public final class Closer extends AccessibilityService {
     private WakeActivity wakeActivity;
     void runScheduled() {
         if (running) return;
+        closeRecents = Schedule.closeRecents(this);
+        clearNotifications = Schedule.clearNotifications(this);
+        if (!closeRecents && !clearNotifications) return;
+        result = "";
         if (secureLocked()) {
             Schedule.failure(this, "보안 잠금 상태라 실행하지 못했습니다.");
             return;
@@ -45,7 +54,7 @@ public final class Closer extends AccessibilityService {
         running = true;
         restoreScreenOff = !power.isInteractive();
         wake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "recentcloser:automation");
-        wake.acquire(22000);
+        wake.acquire(32000);
         if (!restoreScreenOff && !keyguard.isKeyguardLocked()) {
             later(100, () -> unlock(0));
             return;
@@ -81,7 +90,7 @@ public final class Closer extends AccessibilityService {
 
     private void dismissKeyguard(int attempt) {
         if (keyguard.isKeyguardLocked()) {
-            if (keyguard.isKeyguardSecure()) {
+            if (secureLocked()) {
                 finish("보안 잠금 상태라 실행하지 못했습니다.");
                 return;
             }
@@ -108,7 +117,8 @@ public final class Closer extends AccessibilityService {
     }
 
     private boolean secureLocked() {
-        return keyguard.isKeyguardLocked() && keyguard.isKeyguardSecure();
+        // A trusted device can show the swipe screen even with a PIN configured.
+        return keyguard.isKeyguardLocked() && keyguard.isDeviceLocked();
     }
 
     private void unlock(int tries) {
@@ -121,7 +131,8 @@ public final class Closer extends AccessibilityService {
             return;
         }
         if (!keyguard.isKeyguardLocked()) {
-            if (performGlobalAction(GLOBAL_ACTION_RECENTS)) later(550, () -> closeAll(0));
+            if (!closeRecents) openNotifications();
+            else if (performGlobalAction(GLOBAL_ACTION_RECENTS)) later(550, () -> closeAll(0));
             else finish("최근 앱을 열 수 없습니다.");
             return;
         }
@@ -141,19 +152,113 @@ public final class Closer extends AccessibilityService {
     }
 
     private void closeAll(int attempt) {
-        if (keyguard.isKeyguardLocked()) {
+        if (keyguard.isKeyguardLocked() || !power.isInteractive()) {
             finish("실행 중 화면이 잠겼습니다.");
             return;
         }
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root != null && root.getPackageName() != null && launchers.contains(root.getPackageName().toString())
-                && clickCloseAll(root)) {
-            later(450, () -> finish(null));
+        boolean trusted = root != null && root.getPackageName() != null
+                && launchers.contains(root.getPackageName().toString()) && !isShade(root);
+        if (trusted && clickCloseAll(root)) {
+            result = "최근 앱 모두 닫기를 눌렀습니다.";
+            later(650, this::afterRecents);
+        } else if (trusted && emptyRecents(root)) {
+            result = "닫을 최근 앱이 없습니다.";
+            performGlobalAction(GLOBAL_ACTION_BACK);
+            later(400, this::afterRecents);
         } else if (attempt < 5) {
             later(350, () -> closeAll(attempt + 1));
         } else {
             finish("최근 앱 화면에서 모두 닫기 버튼을 찾을 수 없습니다.");
         }
+    }
+
+    private boolean emptyRecents(AccessibilityNodeInfo root) {
+        for (String label : new String[]{"최근에 사용한 앱이 없습니다", "최근 사용한 앱이 없습니다",
+                "최근 앱이 없습니다", "No recent apps", "No recent items"}) {
+            for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(label)) {
+                if (node.isVisibleToUser() && node.getText() != null
+                        && node.getText().toString().trim().equalsIgnoreCase(label)) return true;
+            }
+        }
+        return false;
+    }
+
+    private void afterRecents() {
+        if (clearNotifications) openNotifications();
+        else finish(null);
+    }
+
+    private void openNotifications() {
+        if (!power.isInteractive() || keyguard.isKeyguardLocked()) {
+            finish("알림창을 열기 전에 화면이 잠겼습니다.");
+        } else if (performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)) {
+            shadeOpen = true;
+            later(550, () -> checkNotifications(0, false));
+        } else {
+            finish("알림창을 열 수 없습니다.");
+        }
+    }
+
+    private AccessibilityNodeInfo visible(AccessibilityNodeInfo root, String... ids) {
+        for (String id : ids) {
+            for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByViewId(SYSTEM_UI + ":id/" + id)) {
+                if (node.isVisibleToUser() && SYSTEM_UI.equals(node.getPackageName())) return node;
+            }
+        }
+        return null;
+    }
+
+    private boolean isShade(AccessibilityNodeInfo root) {
+        return root != null && SYSTEM_UI.equals(root.getPackageName())
+                && visible(root, "notification_panel", "notification_stack_scroller",
+                           "notification_shelf_text_area", "notification_container_parent") != null;
+    }
+
+    private void checkNotifications(int attempt, boolean clicked) {
+        if (!power.isInteractive() || keyguard.isKeyguardLocked()) {
+            finish("알림 정리 중 화면이 잠겼습니다.");
+            return;
+        }
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        boolean shade = isShade(root);
+        if (shade) {
+            // Only use SystemUI's footer, never a notification's text or action buttons.
+            AccessibilityNodeInfo footer = visible(root, "notification_shelf_text_area", "footer_view", "notification_footer");
+            AccessibilityNodeInfo clear = footer == null ? null : visible(footer, "clear_all", "dismiss_text", "dismiss_button");
+            if (clear != null && clear.isEnabled() && clear.isClickable()) {
+                if (!clicked && clear.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    later(650, () -> checkNotifications(0, true));
+                    return;
+                }
+            } else if (attempt >= 2 && (clear == null || !clear.isEnabled())
+                    && (footer != null || visible(root, "no_notifications", "no_notifications_title") != null)) {
+                notificationsDone(clicked);
+                return;
+            }
+        } else if (clicked && root != null && !SYSTEM_UI.equals(root.getPackageName())) {
+            // Some devices collapse the shade automatically after clearing it.
+            shadeOpen = false;
+            notificationsDone(true);
+            return;
+        }
+        if (attempt < 6) later(250, () -> checkNotifications(attempt + 1, clicked));
+        else finish(shade ? "알림창에서 지우기를 확인하지 못했습니다." : "알림창을 확인할 수 없습니다.");
+    }
+
+    private void notificationsDone(boolean clicked) {
+        String message = clicked ? "알림을 지웠습니다." : "지울 알림이 없습니다.";
+        result = result.isEmpty() ? message : result + "\n" + message;
+        dismissShade();
+        later(350, () -> finish(null));
+    }
+
+    private void dismissShade() {
+        if (!shadeOpen) return;
+        shadeOpen = false;
+        if (!power.isInteractive() || keyguard.isKeyguardLocked()) return;
+        if (Build.VERSION.SDK_INT >= 31 && performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)) return;
+        if (isShade(getRootInActiveWindow())) performGlobalAction(GLOBAL_ACTION_BACK);
     }
 
     private boolean clickCloseAll(AccessibilityNodeInfo root) {
@@ -195,8 +300,8 @@ public final class Closer extends AccessibilityService {
 
     private void finish(String error) {
         cleanup();
-        if (error == null) Schedule.prefs(this).edit().putString("result", "최근 앱 모두 닫기를 눌렀습니다.").apply();
-        else Schedule.failure(this, error);
+        if (error == null) Schedule.prefs(this).edit().putString("result", result).apply();
+        else Schedule.failure(this, result.isEmpty() ? error : result + "\n" + error);
     }
 
     void cancel() {
@@ -204,6 +309,7 @@ public final class Closer extends AccessibilityService {
     }
 
     private void cleanup() {
+        dismissShade();
         if (wakeActivity != null && !wakeActivity.isFinishing()) wakeActivity.finishAndRemoveTask();
         wakeActivity = null;
         generation++;

@@ -82,15 +82,26 @@ public final class MainActivity extends Activity {
         title("최근 앱 닫기");
         LinearLayout overview = card();
         boolean enabled = Schedule.enabled(this);
-        text(overview, enabled ? "자동화 켜짐" : "자동화 꺼짐", 20, ACCENT, true);
+        boolean selected = Schedule.hasActions(this);
+        text(overview, !enabled ? "자동화 꺼짐" : selected ? "자동화 켜짐" : "자동화 일시 정지", 20, ACCENT, true);
         text(overview, "매일 " + scheduledTime(), 32, INK, true);
         if (enabled && !Schedule.authorized(this)) text(overview, "예약 실행에 정확한 알람 권한이 필요합니다.", 15, MUTED, false);
         addButton(overview, "예약 설정", false, () -> { page = 1; render(); });
 
+        LinearLayout actions = card();
+        text(actions, "실행할 작업", 18, INK, true);
+        addSwitch(actions, "최근 앱 닫기", "closeRecents", Schedule.closeRecents(this));
+        addSwitch(actions, "알림 지우기", "clearNotifications", Schedule.clearNotifications(this));
+        if (!selected) text(actions, "실행할 작업을 하나 이상 켜 주세요.", 15, MUTED, false);
+        else if (Schedule.clearNotifications(this)) {
+            text(actions, Schedule.closeRecents(this) ? "최근 앱을 닫은 뒤 지울 수 있는 알림을 지웁니다."
+                    : "알림창에서 지울 수 있는 알림만 지웁니다.", 15, MUTED, false);
+        }
+
         LinearLayout results = card();
         text(results, "최근 실행 결과", 18, INK, true);
         text(results, Schedule.prefs(this).getString("result", "아직 실행 기록이 없습니다."), 15, MUTED, false);
-        addButton(results, "지금 실행", true, () -> {
+        addButton(results, "지금 실행", selected, () -> {
             if (Closer.connected == null) {
                 Schedule.failure(this, "접근성 서비스를 켜 주세요.");
                 render();
@@ -98,25 +109,30 @@ public final class MainActivity extends Activity {
                 moveTaskToBack(true);
                 Closer.connected.runScheduled();
             }
+        }).setEnabled(selected);
+    }
+
+    private void addSwitch(LinearLayout controls, String label, String key, boolean checked) {
+        Switch toggle = new Switch(this);
+        toggle.setText(label);
+        toggle.setTextSize(17);
+        toggle.setTextColor(INK);
+        toggle.setMinHeight(dp(48));
+        toggle.setChecked(checked);
+        controls.addView(toggle);
+        toggle.setOnCheckedChangeListener((view, enabled) -> {
+            Schedule.prefs(this).edit().putBoolean(key, enabled).apply();
+            if (Closer.connected != null) Closer.connected.cancel();
+            Schedule.update(this);
+            render();
         });
     }
 
     private void schedule() {
         title("예약 설정");
         LinearLayout controls = card();
-        Switch toggle = new Switch(this);
-        toggle.setText("매일 자동 실행");
-        toggle.setTextSize(17);
-        toggle.setTextColor(INK);
-        toggle.setMinHeight(dp(48));
-        toggle.setChecked(Schedule.enabled(this));
-        controls.addView(toggle);
-        toggle.setOnCheckedChangeListener((view, enabled) -> {
-            Schedule.prefs(this).edit().putBoolean("enabled", enabled).apply();
-            if (!enabled && Closer.connected != null) Closer.connected.cancel();
-            Schedule.update(this);
-            render();
-        });
+        addSwitch(controls, "매일 자동 실행", "enabled", Schedule.enabled(this));
+        if (!Schedule.hasActions(this)) text(controls, "홈에서 작업을 켜면 예약을 실행합니다.", 15, MUTED, false);
         text(controls, "실행 시간", 15, MUTED, false);
         text(controls, scheduledTime(), 32, INK, true);
         addButton(controls, "시간 변경", true, () -> {
@@ -131,7 +147,7 @@ public final class MainActivity extends Activity {
 
     private void permissions() {
         title("권한 설정");
-        permission("접근성 서비스", Closer.connected != null, "최근 앱 화면을 열고 모두 닫기를 누릅니다.",
+        permission("접근성 서비스", Closer.connected != null, "최근 앱의 모두 닫기와 알림창의 지우기 중 선택한 작업을 실행합니다.",
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         if (Build.VERSION.SDK_INT >= 31) {
             permission("정확한 알람", Schedule.authorized(this), "선택한 시각에 자동화를 시작합니다.",
@@ -198,10 +214,12 @@ public final class MainActivity extends Activity {
         container.addView(view);
     }
 
-    private void addButton(LinearLayout container, String label, boolean filled, Runnable action) {
+    private Button addButton(LinearLayout container, String label, boolean filled, Runnable action) {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.topMargin = dp(9);
-        container.addView(button(label, filled, action), params);
+        Button control = button(label, filled, action);
+        container.addView(control, params);
+        return control;
     }
 
     private Button button(String label, boolean filled, Runnable action) {

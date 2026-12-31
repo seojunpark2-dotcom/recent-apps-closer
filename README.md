@@ -1,20 +1,31 @@
-[최근 앱 닫기 v1.1.2 APK 바로 다운로드](https://github.com/seojunpark2-dotcom/recent-apps-closer/releases/download/v1.1.2/recent-apps-closer-v1.1.2.apk)
+[최근 앱 닫기 v1.2.0 APK 바로 다운로드](https://github.com/seojunpark2-dotcom/recent-apps-closer/releases/download/v1.2.0/recent-apps-closer-v1.2.0.apk)
 
-[한글 파일명으로 받기 (ZIP)](https://github.com/seojunpark2-dotcom/recent-apps-closer/releases/download/v1.1.2/recent-apps-closer-v1.1.2.zip) · [APK SHA-256 확인 파일](https://github.com/seojunpark2-dotcom/recent-apps-closer/releases/download/v1.1.2/recent-apps-closer-v1.1.2.apk.sha256)
+[한글 파일명으로 받기 (ZIP)](https://github.com/seojunpark2-dotcom/recent-apps-closer/releases/download/v1.2.0/recent-apps-closer-v1.2.0.zip) · [APK SHA-256 확인 파일](https://github.com/seojunpark2-dotcom/recent-apps-closer/releases/download/v1.2.0/recent-apps-closer-v1.2.0.apk.sha256)
 
 # 최근 앱 닫기
 
-Android 9 이상에서 매일 지정한 시간에 최근 앱 화면의 **모두 닫기** 버튼을 누릅니다. 화면이 꺼져 있으면 깨우고, 밀어서 여는 잠금화면에서는 Android에 잠금 해제를 요청합니다. 잠금이 그대로면 위로 밀기를 시도합니다. 실행 전 화면이 꺼져 있었다면 작업을 마치고 다시 끕니다.
+Android 9 이상에서 **최근 앱 닫기**와 **알림 지우기**를 따로 또는 함께 실행합니다. 홈에서 고른 작업은 **지금 실행**과 **매일 자동 실행**에 똑같이 적용됩니다.
+
+| 홈에서 켠 작업 | 실행 순서 |
+| --- | --- |
+| 최근 앱 닫기 | 최근 앱 화면에서 **모두 닫기**를 누릅니다. 설치·업데이트 시 기본값입니다. |
+| 알림 지우기 | 알림창에서 **지우기**를 누릅니다. 지울 알림이 없으면 건너뜁니다. |
+| 두 작업 모두 | 최근 앱을 먼저 닫고 알림을 지웁니다. |
+| 모두 꺼짐 | 예약 설정을 보존하고 실행을 일시 정지합니다. |
+
+화면이 꺼져 있으면 한 번 깨웁니다. 밀어서 여는 잠금화면에서는 Android에 잠금 해제를 요청하고 잠금이 그대로면 위로 밀기를 시도합니다. 처음 화면이 꺼져 있었다면 선택한 작업을 모두 마치고 다시 끕니다.
 
 ## 설정
 
 1. 위 링크에서 APK를 설치한 뒤 앱을 엽니다.
 2. **권한** 탭의 접근성 설정에서 **최근 앱 닫기** 서비스를 켭니다. Android가 제한된 설정으로 차단하면 시스템 앱 정보에서 이 앱에 대한 제한된 설정을 허용한 뒤 다시 시도합니다.
 3. **권한** 탭에서 정확한 알람과 실패 알림을 허용합니다.
-4. **지금 실행**으로 휴대폰에서 모두 닫기가 작동하는지 확인합니다.
+4. 홈의 **실행할 작업**에서 원하는 스위치를 켭니다. **지금 실행**을 누르면 실제로 앱이 닫히거나 알림이 지워지므로 필요한 내용을 먼저 확인하세요.
 5. **예약** 탭에서 시간을 정하고 **매일 자동 실행**을 켭니다. 시간은 휴대폰의 현지 시간을 따릅니다.
 
-PIN·패턴·비밀번호로 잠겨 있으면 실행을 중단하고 실패 알림을 보냅니다. 알림이 꺼져 있으면 앱 화면에서 마지막 실패 사유를 볼 수 있습니다. 최근 앱 화면의 버튼이 접근성 트리에 표시되는지는 기종과 런처에 따라 달라집니다. 휴대폰의 전원이 완전히 꺼져 있으면 실행할 수 없습니다.
+알림 지우기는 시스템 알림창의 일괄 지우기 버튼을 사용합니다. 별도 알림 접근 권한이 필요 없으며 시스템이 유지하는 알림은 남습니다. **실패 알림** 권한은 실행에 문제가 있을 때 알리는 용도입니다.
+
+PIN·패턴·비밀번호로 잠겨 있으면 실행을 중단하고 실패 알림을 보냅니다. 홈에서도 마지막 실행 결과를 확인할 수 있습니다. 기종이나 런처에 따라 최근 앱 또는 알림창의 버튼을 인식하지 못할 수 있습니다. 전원이 완전히 꺼져 있으면 실행할 수 없습니다.
 
 ## 빌드
 

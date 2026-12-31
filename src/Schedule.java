@@ -17,6 +17,18 @@ public final class Schedule extends BroadcastReceiver {
         return prefs(context).getBoolean("enabled", false);
     }
 
+    static boolean closeRecents(Context context) {
+        return prefs(context).getBoolean("closeRecents", true);
+    }
+
+    static boolean clearNotifications(Context context) {
+        return prefs(context).getBoolean("clearNotifications", false);
+    }
+
+    static boolean hasActions(Context context) {
+        return closeRecents(context) || clearNotifications(context);
+    }
+
     static boolean authorized(Context context) {
         return Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager.class).canScheduleExactAlarms();
     }
@@ -26,7 +38,7 @@ public final class Schedule extends BroadcastReceiver {
         PendingIntent pending = PendingIntent.getBroadcast(context, 0,
                 new Intent(context, Schedule.class).setAction(RUN), PendingIntent.FLAG_IMMUTABLE);
         alarms.cancel(pending);
-        if (!enabled(context) || !authorized(context)) return;
+        if (!enabled(context) || !hasActions(context) || !authorized(context)) return;
         int minute = prefs(context).getInt("minute", 23 * 60);
         ZonedDateTime now = ZonedDateTime.now();
         LocalTime time = LocalTime.of(minute / 60, minute % 60);
@@ -41,7 +53,7 @@ public final class Schedule extends BroadcastReceiver {
 
     @Override public void onReceive(Context context, Intent intent) {
         update(context);
-        if (RUN.equals(intent.getAction()) && enabled(context)) {
+        if (RUN.equals(intent.getAction()) && enabled(context) && hasActions(context)) {
             if (Closer.connected == null) failure(context, "접근성 서비스를 켜 주세요.");
             else Closer.connected.runScheduled();
         }
@@ -54,7 +66,7 @@ public final class Schedule extends BroadcastReceiver {
         PendingIntent open = PendingIntent.getActivity(context, 0, new Intent(context, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE);
         manager.notify(1, new Notification.Builder(context, CHANNEL)
-                .setContentTitle("최근 앱 자동 닫기 실패").setContentText(reason)
+                .setContentTitle("자동화 실행 실패").setContentText(reason)
                 .setSmallIcon(android.R.drawable.stat_notify_error).setContentIntent(open).setAutoCancel(true).build());
     }
 }
